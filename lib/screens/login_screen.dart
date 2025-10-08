@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../services/ApiService.dart';
 import 'dashboard_screen.dart';
 
 class LoginScreen extends StatefulWidget {
@@ -14,6 +15,11 @@ class _LoginScreenState extends State<LoginScreen>
   late AnimationController _slideController;
   late Animation<double> _fadeAnimation;
   late Animation<Offset> _slideAnimation;
+  
+  final TextEditingController _correoController = TextEditingController();
+  final TextEditingController _contrasenaController = TextEditingController();
+  final ApiService _apiService = ApiService();
+  bool _isLoading = false;
 
   @override
   void initState() {
@@ -51,7 +57,63 @@ class _LoginScreenState extends State<LoginScreen>
   void dispose() {
     _fadeController.dispose();
     _slideController.dispose();
+    _correoController.dispose();
+    _contrasenaController.dispose();
     super.dispose();
+  }
+
+  Future<void> _handleLogin() async {
+    final correo = _correoController.text.trim();
+    final contrasena = _contrasenaController.text.trim();
+
+    if (correo.isEmpty || contrasena.isEmpty) {
+      _showErrorDialog('Por favor, completa todos los campos');
+      return;
+    }
+
+    setState(() {
+      _isLoading = true;
+    });
+
+    try {
+      final response = await _apiService.login(correo, contrasena);
+      
+      if (mounted) {
+        setState(() {
+          _isLoading = false;
+        });
+
+        Navigator.pushReplacement(
+          context,
+          MaterialPageRoute(
+            builder: (context) => const DashboardScreen(),
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _isLoading = false;
+        });
+        _showErrorDialog('Error al iniciar sesión: ${e.toString()}');
+      }
+    }
+  }
+
+  void _showErrorDialog(String message) {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Error'),
+        content: Text(message),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('OK'),
+          ),
+        ],
+      ),
+    );
   }
 
   @override
@@ -145,8 +207,10 @@ class _LoginScreenState extends State<LoginScreen>
                       child: Column(
                         children: [
                           TextField(
+                            controller: _correoController,
+                            keyboardType: TextInputType.emailAddress,
                             decoration: InputDecoration(
-                              labelText: "Usuario",
+                              labelText: "Correo",
                               prefixIcon: const Icon(
                                 Icons.person_outline,
                                 color: Color.fromARGB(255, 73, 228, 53),
@@ -168,6 +232,7 @@ class _LoginScreenState extends State<LoginScreen>
                           ),
                           const SizedBox(height: 20),
                           TextField(
+                            controller: _contrasenaController,
                             obscureText: true,
                             decoration: InputDecoration(
                               labelText: "Contraseña",
@@ -196,14 +261,7 @@ class _LoginScreenState extends State<LoginScreen>
                             width: double.infinity,
                             height: 56,
                             child: ElevatedButton(
-                              onPressed: () {
-                                Navigator.pushReplacement(
-                                  context,
-                                  MaterialPageRoute(
-                                    builder: (context) => const DashboardScreen(),
-                                  ),
-                                );
-                              },
+                              onPressed: _isLoading ? null : _handleLogin,
                               style: ElevatedButton.styleFrom(
                                 backgroundColor: const Color.fromARGB(255, 73, 228, 53),
                                 foregroundColor: Colors.white,
@@ -212,22 +270,32 @@ class _LoginScreenState extends State<LoginScreen>
                                 shape: RoundedRectangleBorder(
                                   borderRadius: BorderRadius.circular(12),
                                 ),
+                                disabledBackgroundColor: Colors.grey,
                               ),
-                              child: const Row(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  Icon(Icons.login, size: 20),
-                                  SizedBox(width: 8),
-                                  Text(
-                                    "INGRESAR",
-                                    style: TextStyle(
-                                      fontSize: 16,
-                                      fontWeight: FontWeight.bold,
-                                      letterSpacing: 1,
+                              child: _isLoading
+                                  ? const SizedBox(
+                                      height: 20,
+                                      width: 20,
+                                      child: CircularProgressIndicator(
+                                        color: Colors.white,
+                                        strokeWidth: 2,
+                                      ),
+                                    )
+                                  : const Row(
+                                      mainAxisAlignment: MainAxisAlignment.center,
+                                      children: [
+                                        Icon(Icons.login, size: 20),
+                                        SizedBox(width: 8),
+                                        Text(
+                                          "INGRESAR",
+                                          style: TextStyle(
+                                            fontSize: 16,
+                                            fontWeight: FontWeight.bold,
+                                            letterSpacing: 1,
+                                          ),
+                                        ),
+                                      ],
                                     ),
-                                  ),
-                                ],
-                              ),
                             ),
                           ),
                         ],
