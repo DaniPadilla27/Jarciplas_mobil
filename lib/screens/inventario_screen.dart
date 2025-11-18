@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'dart:io';
+import '../services/Apiservice.dart';
 
 class InventarioScreen extends StatefulWidget {
   const InventarioScreen({Key? key}) : super(key: key);
@@ -10,13 +11,16 @@ class InventarioScreen extends StatefulWidget {
 }
 
 class _InventarioScreenState extends State<InventarioScreen> with TickerProviderStateMixin {
+  final ApiService _apiService = ApiService();
+  
   final _formKey = GlobalKey<FormState>();
   final _nombreController = TextEditingController();
+  final _descripcionController = TextEditingController();
   final _precioController = TextEditingController();
   final _stockController = TextEditingController();
   final _searchController = TextEditingController();
   
-  String _selectedCategoria = 'Detergentes';
+  int? _selectedCategoriaId;
   String _selectedUnidad = 'Litros';
   String _selectedFiltroCategoria = 'Todas';
   
@@ -28,100 +32,14 @@ class _InventarioScreenState extends State<InventarioScreen> with TickerProvider
   late Animation<double> _fadeAnimation;
   late Animation<Offset> _slideAnimation;
 
-  final List<String> _categorias = [
-    'Detergentes',
-    'Desinfectantes',
-    'Limpiadores Multiusos',
-    'Productos para Baño',
-    'Productos para Cocina',
-    'Ceras y Abrillantadores',
-    'Productos Industriales'
-  ];
-
+  List<Map<String, dynamic>> _categorias = [];
   final List<String> _unidades = ['Litros', 'Piezas', 'Kilos'];
   
-  List<Map<String, dynamic>> _productos = [
-    {
-      'id': 1,
-      'nombre': 'Detergente Líquido Premium',
-      'categoria': 'Detergentes',
-      'precio': 45.50,
-      'stock': 120,
-      'unidad': 'Litros',
-      'descripcion': 'Detergente concentrado para ropa',
-      'imagen': '/placeholder.svg?height=80&width=80'
-    },
-    {
-      'id': 2,
-      'nombre': 'Desinfectante Multiusos',
-      'categoria': 'Desinfectantes',
-      'precio': 32.00,
-      'stock': 85,
-      'unidad': 'Litros',
-      'descripcion': 'Elimina 99.9% de gérmenes',
-      'imagen': '/placeholder.svg?height=80&width=80'
-    },
-    {
-      'id': 3,
-      'nombre': 'Limpiador de Vidrios',
-      'categoria': 'Limpiadores Multiusos',
-      'precio': 28.75,
-      'stock': 95,
-      'unidad': 'Litros',
-      'descripcion': 'Sin rayas, brillo perfecto',
-      'imagen': '/placeholder.svg?height=80&width=80'
-    },
-    {
-      'id': 4,
-      'nombre': 'Jabón Antibacterial',
-      'categoria': 'Productos para Baño',
-      'precio': 15.25,
-      'stock': 200,
-      'unidad': 'Piezas',
-      'descripcion': 'Protección y suavidad',
-      'imagen': '/placeholder.svg?height=80&width=80'
-    },
-    {
-      'id': 5,
-      'nombre': 'Desengrasante Industrial',
-      'categoria': 'Productos Industriales',
-      'precio': 89.99,
-      'stock': 45,
-      'unidad': 'Litros',
-      'descripcion': 'Para uso industrial pesado',
-      'imagen': '/placeholder.svg?height=80&width=80'
-    },
-    {
-      'id': 6,
-      'nombre': 'Cera para Pisos',
-      'categoria': 'Ceras y Abrillantadores',
-      'precio': 55.00,
-      'stock': 60,
-      'unidad': 'Litros',
-      'descripcion': 'Brillo duradero y protección',
-      'imagen': '/placeholder.svg?height=80&width=80'
-    },
-    {
-      'id': 7,
-      'nombre': 'Limpiacocinas Espuma',
-      'categoria': 'Productos para Cocina',
-      'precio': 22.50,
-      'stock': 110,
-      'unidad': 'Piezas',
-      'descripcion': 'Elimina grasa al instante',
-      'imagen': '/placeholder.svg?height=80&width=80'
-    },
-    {
-      'id': 8,
-      'nombre': 'Cloro Concentrado',
-      'categoria': 'Desinfectantes',
-      'precio': 18.00,
-      'stock': 150,
-      'unidad': 'Litros',
-      'descripcion': 'Desinfección profunda',
-      'imagen': '/placeholder.svg?height=80&width=80'
-    }
-  ];
+  List<Map<String, dynamic>> _productos = [];
+  
+  bool _isLoading = false;
+  bool _isLoadingProductos = false;
+  String _mensajeError = '';
 
   List<Map<String, dynamic>> get _productosFiltrados {
     if (_selectedFiltroCategoria == 'Todas') {
@@ -152,6 +70,74 @@ class _InventarioScreenState extends State<InventarioScreen> with TickerProvider
     
     _fadeController.forward();
     _slideController.forward();
+    
+    _cargarCategorias();
+    _cargarProductos();
+  }
+
+  Future<void> _cargarCategorias() async {
+    try {
+      print('[v0] Cargando categorías desde el backend...');
+      final categorias = await _apiService.obtenercategorias();
+      setState(() {
+        _categorias = categorias.map((cat) => {
+          'id': cat['id'],
+          'nombre': cat['nombre_categoria'] ?? cat['nombre'],
+        }).toList();
+        
+        if (_categorias.isNotEmpty && _selectedCategoriaId == null) {
+          _selectedCategoriaId = _categorias[0]['id'];
+        }
+      });
+      print('[v0] Categorías cargadas: ${_categorias.length}');
+    } catch (e) {
+      print('[v0] Error al cargar categorías: $e');
+      setState(() {
+        _mensajeError = 'Error al cargar categorías: $e';
+      });
+    }
+  }
+
+  Future<void> _cargarProductos() async {
+    setState(() {
+      _isLoadingProductos = true;
+      _mensajeError = '';
+    });
+    
+    try {
+      print('[v0] Cargando productos desde el backend...');
+      final productos = await _apiService.obtenerProductos();
+      setState(() {
+        _productos = productos.map((prod) => {
+          'id': prod['id'],
+          'nombre': prod['nombre_producto'] ?? prod['nombre'],
+          'categoria': prod['categoria'] ?? 'Sin categoría',
+          'categoria_id': prod['categoria_id'],
+          'precio': _convertirADouble(prod['precio']),
+          'stock': prod['stock'],
+          'unidad': 'Litros',
+          'descripcion': prod['descripcion'] ?? '',
+          'imagen': prod['imagen'] ?? '/placeholder.svg?height=80&width=80'
+        }).toList();
+        _isLoadingProductos = false;
+      });
+      print('[v0] Productos cargados: ${_productos.length}');
+    } catch (e) {
+      print('[v0] Error al cargar productos: $e');
+      setState(() {
+        _mensajeError = 'Error al cargar productos: $e';
+        _isLoadingProductos = false;
+      });
+    }
+  }
+
+  double _convertirADouble(dynamic valor) {
+    if (valor is double) return valor;
+    if (valor is int) return valor.toDouble();
+    if (valor is String) {
+      return double.tryParse(valor) ?? 0.0;
+    }
+    return 0.0;
   }
 
   @override
@@ -159,6 +145,7 @@ class _InventarioScreenState extends State<InventarioScreen> with TickerProvider
     _fadeController.dispose();
     _slideController.dispose();
     _nombreController.dispose();
+    _descripcionController.dispose();
     _precioController.dispose();
     _stockController.dispose();
     _searchController.dispose();
@@ -174,42 +161,76 @@ class _InventarioScreenState extends State<InventarioScreen> with TickerProvider
     }
   }
 
-  void _agregarProducto() {
+  Future<void> _agregarProducto() async {
     if (_formKey.currentState!.validate()) {
-      setState(() {
-        _productos.add({
-          'id': _productos.length + 1,
-          'nombre': _nombreController.text,
-          'categoria': _selectedCategoria,
-          'precio': double.parse(_precioController.text),
-          'stock': int.parse(_stockController.text),
-          'unidad': _selectedUnidad,
-          'descripcion': 'Producto agregado recientemente',
-          'imagen': _selectedImage?.path ?? '/placeholder.svg?height=80&width=80'
+      if (_selectedImage == null) {
+        setState(() {
+          _mensajeError = 'La imagen es obligatoria';
         });
+        return;
+      }
+      
+      if (_selectedCategoriaId == null) {
+        setState(() {
+          _mensajeError = 'Seleccione una categoría';
+        });
+        return;
+      }
+
+      setState(() {
+        _isLoading = true;
+        _mensajeError = '';
       });
-      
-      _nombreController.clear();
-      _precioController.clear();
-      _stockController.clear();
-      _selectedImage = null;
-      
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Producto agregado exitosamente'),
-          backgroundColor: Color.fromARGB(255, 73, 228, 53),
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
+
+      try {
+        print('[v0] Creando producto en el backend...');
+        await _apiService.crearProducto(
+          nombreProducto: _nombreController.text,
+          precio: double.parse(_precioController.text),
+          categoriaId: _selectedCategoriaId!,
+          descripcion: _descripcionController.text.isEmpty ? 'Producto agregado recientemente' : _descripcionController.text,
+          stock: int.parse(_stockController.text),
+          imagen: _selectedImage!,
+        );
+        
+        _nombreController.clear();
+        _descripcionController.clear();
+        _precioController.clear();
+        _stockController.clear();
+        _selectedImage = null;
+        
+        // Recargar productos
+        await _cargarProductos();
+        
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text('Producto agregado exitosamente'),
+              backgroundColor: Color.fromARGB(255, 73, 228, 53),
+              behavior: SnackBarBehavior.floating,
+            ),
+          );
+        }
+      } catch (e) {
+        print('[v0] Error al agregar producto: $e');
+        setState(() {
+          _mensajeError = 'Error al agregar producto: $e';
+        });
+      } finally {
+        setState(() {
+          _isLoading = false;
+        });
+      }
     }
   }
 
   void _editarProducto(int index) {
     final producto = _productos[index];
     _nombreController.text = producto['nombre'];
+    _descripcionController.text = producto['descripcion'];
     _precioController.text = producto['precio'].toString();
     _stockController.text = producto['stock'].toString();
-    _selectedCategoria = producto['categoria'];
+    _selectedCategoriaId = producto['categoria_id'];
     _selectedUnidad = producto['unidad'];
 
     showDialog(
@@ -241,15 +262,29 @@ class _InventarioScreenState extends State<InventarioScreen> with TickerProvider
                         validator: (value) => value?.isEmpty ?? true ? 'Ingrese nombre' : null,
                       ),
                       SizedBox(height: 16),
-                      DropdownButtonFormField<String>(
-                        value: _selectedCategoria,
+                      TextFormField(
+                        controller: _descripcionController,
+                        decoration: InputDecoration(
+                          labelText: 'Descripción',
+                          prefixIcon: Icon(Icons.description, color: Color.fromARGB(255, 73, 228, 53)),
+                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                        ),
+                      ),
+                      SizedBox(height: 16),
+                      DropdownButtonFormField<int>(
+                        value: _selectedCategoriaId,
                         decoration: InputDecoration(
                           labelText: 'Categoría',
                           prefixIcon: Icon(Icons.category, color: Color.fromARGB(255, 73, 228, 53)),
                           border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
                         ),
-                        items: _categorias.map((categoria) => DropdownMenuItem(value: categoria, child: Text(categoria))).toList(),
-                        onChanged: (value) => setDialogState(() => _selectedCategoria = value!),
+                        // ...existing code...
+items: _categorias.map<DropdownMenuItem<int>>((categoria) => DropdownMenuItem<int>(
+  value: categoria['id'] as int,
+  child: Text(categoria['nombre']),
+)).toList(),
+// ...existing code...
+                        onChanged: (value) => setDialogState(() => _selectedCategoriaId = value),
                       ),
                       SizedBox(height: 16),
                       Row(
@@ -302,25 +337,42 @@ class _InventarioScreenState extends State<InventarioScreen> with TickerProvider
                   child: Text('Cancelar'),
                 ),
                 ElevatedButton(
-                  onPressed: () {
-                    if (_formKey.currentState!.validate()) {
-                      setState(() {
-                        _productos[index] = {
-                          ..._productos[index],
-                          'nombre': _nombreController.text,
-                          'categoria': _selectedCategoria,
-                          'precio': double.parse(_precioController.text),
-                          'stock': int.parse(_stockController.text),
-                          'unidad': _selectedUnidad,
-                        };
-                      });
-                      Navigator.of(context).pop();
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          content: Text('Producto actualizado exitosamente'),
-                          backgroundColor: Color.fromARGB(255, 73, 228, 53),
-                        ),
-                      );
+                  onPressed: () async {
+                    if (_formKey.currentState!.validate() && _selectedCategoriaId != null) {
+                      try {
+                        print('[v0] Actualizando producto ID: ${producto['id']}');
+                        await _apiService.actualizarProducto(
+                          id: producto['id'],
+                          nombreProducto: _nombreController.text,
+                          precio: double.parse(_precioController.text),
+                          categoriaId: _selectedCategoriaId!,
+                          descripcion: _descripcionController.text,
+                          stock: int.parse(_stockController.text),
+                          imagen: _selectedImage,
+                        );
+                        
+                        Navigator.of(context).pop();
+                        await _cargarProductos();
+                        
+                        if (mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text('Producto actualizado exitosamente'),
+                              backgroundColor: Color.fromARGB(255, 73, 228, 53),
+                            ),
+                          );
+                        }
+                      } catch (e) {
+                        print('[v0] Error al actualizar producto: $e');
+                        if (mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text('Error al actualizar: $e'),
+                              backgroundColor: Colors.red,
+                            ),
+                          );
+                        }
+                      }
                     }
                   },
                   style: ElevatedButton.styleFrom(backgroundColor: Color.fromARGB(255, 73, 228, 53)),
@@ -335,6 +387,7 @@ class _InventarioScreenState extends State<InventarioScreen> with TickerProvider
   }
 
   void _eliminarProducto(int index) {
+    final producto = _productos[index];
     showDialog(
       context: context,
       builder: (BuildContext context) {
@@ -346,24 +399,40 @@ class _InventarioScreenState extends State<InventarioScreen> with TickerProvider
               Text('Confirmar Eliminación'),
             ],
           ),
-          content: Text('¿Está seguro de que desea eliminar "${_productos[index]['nombre']}"?'),
+          content: Text('¿Está seguro de que desea eliminar "${producto['nombre']}"?'),
           actions: [
             TextButton(
               onPressed: () => Navigator.of(context).pop(),
               child: Text('Cancelar'),
             ),
             ElevatedButton(
-              onPressed: () {
-                setState(() {
-                  _productos.removeAt(index);
-                });
-                Navigator.of(context).pop();
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text('Producto eliminado exitosamente'),
-                    backgroundColor: Colors.red,
-                  ),
-                );
+              onPressed: () async {
+                try {
+                  print('[v0] Eliminando producto ID: ${producto['id']}');
+                  await _apiService.eliminarProducto(producto['id']);
+                  
+                  Navigator.of(context).pop();
+                  await _cargarProductos();
+                  
+                  if (mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text('Producto eliminado exitosamente'),
+                        backgroundColor: Colors.red,
+                      ),
+                    );
+                  }
+                } catch (e) {
+                  print('[v0] Error al eliminar producto: $e');
+                  if (mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text('Error al eliminar: $e'),
+                        backgroundColor: Colors.red,
+                      ),
+                    );
+                  }
+                }
               },
               style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
               child: Text('Eliminar', style: TextStyle(color: Colors.white)),
@@ -399,6 +468,29 @@ class _InventarioScreenState extends State<InventarioScreen> with TickerProvider
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                if (_mensajeError.isNotEmpty)
+                  Container(
+                    padding: EdgeInsets.all(12),
+                    margin: EdgeInsets.only(bottom: 16),
+                    decoration: BoxDecoration(
+                      color: Colors.red.shade50,
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(color: Colors.red),
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(Icons.error, color: Colors.red),
+                        SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            _mensajeError,
+                            style: TextStyle(color: Colors.red.shade900),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                
                 // Formulario para agregar producto
                 Card(
                   elevation: 8,
@@ -494,9 +586,26 @@ class _InventarioScreenState extends State<InventarioScreen> with TickerProvider
                           ),
                           SizedBox(height: 16),
                           
-                          // Categoría
-                          DropdownButtonFormField<String>(
-                            value: _selectedCategoria,
+                          TextFormField(
+                            controller: _descripcionController,
+                            maxLines: 2,
+                            decoration: InputDecoration(
+                              labelText: 'Descripción',
+                              prefixIcon: Icon(Icons.description, color: Color.fromARGB(255, 73, 228, 53)),
+                              border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              focusedBorder: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(12),
+                                borderSide: BorderSide(color: Color.fromARGB(255, 73, 228, 53), width: 2),
+                              ),
+                            ),
+                          ),
+                          SizedBox(height: 16),
+                          
+                          DropdownButtonFormField<int>(
+                            value: _selectedCategoriaId,
+                            isExpanded: true,
                             decoration: InputDecoration(
                               labelText: 'Categoría',
                               prefixIcon: Icon(Icons.category, color: Color.fromARGB(255, 73, 228, 53)),
@@ -509,14 +618,18 @@ class _InventarioScreenState extends State<InventarioScreen> with TickerProvider
                               ),
                             ),
                             items: _categorias.map((categoria) {
-                              return DropdownMenuItem(
-                                value: categoria,
-                                child: Text(categoria),
+                              return DropdownMenuItem<int>(
+                                value: categoria['id'],
+                                child: Text(
+                                  categoria['nombre'],
+                                  overflow: TextOverflow.ellipsis,
+                                  maxLines: 1,
+                                ),
                               );
                             }).toList(),
                             onChanged: (value) {
                               setState(() {
-                                _selectedCategoria = value!;
+                                _selectedCategoriaId = value;
                               });
                             },
                           ),
@@ -610,12 +723,11 @@ class _InventarioScreenState extends State<InventarioScreen> with TickerProvider
                           ),
                           SizedBox(height: 24),
                           
-                          // Botón agregar
                           SizedBox(
                             width: double.infinity,
                             height: 50,
                             child: ElevatedButton(
-                              onPressed: _agregarProducto,
+                              onPressed: _isLoading ? null : _agregarProducto,
                               style: ElevatedButton.styleFrom(
                                 backgroundColor: Color.fromARGB(255, 73, 228, 53),
                                 shape: RoundedRectangleBorder(
@@ -623,21 +735,23 @@ class _InventarioScreenState extends State<InventarioScreen> with TickerProvider
                                 ),
                                 elevation: 4,
                               ),
-                              child: Row(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  Icon(Icons.add, color: Colors.white),
-                                  SizedBox(width: 8),
-                                  Text(
-                                    'Agregar Producto',
-                                    style: TextStyle(
-                                      fontSize: 16,
-                                      fontWeight: FontWeight.bold,
-                                      color: Colors.white,
+                              child: _isLoading
+                                  ? CircularProgressIndicator(color: Colors.white)
+                                  : Row(
+                                      mainAxisAlignment: MainAxisAlignment.center,
+                                      children: [
+                                        Icon(Icons.add, color: Colors.white),
+                                        SizedBox(width: 8),
+                                        Text(
+                                          'Agregar Producto',
+                                          style: TextStyle(
+                                            fontSize: 16,
+                                            fontWeight: FontWeight.bold,
+                                            color: Colors.white,
+                                          ),
+                                        ),
+                                      ],
                                     ),
-                                  ),
-                                ],
-                              ),
                             ),
                           ),
                         ],
@@ -694,6 +808,7 @@ class _InventarioScreenState extends State<InventarioScreen> with TickerProvider
                         // Filtro por categoría
                         DropdownButtonFormField<String>(
                           value: _selectedFiltroCategoria,
+                          isExpanded: true,
                           decoration: InputDecoration(
                             labelText: 'Filtrar por Categoría',
                             prefixIcon: Icon(Icons.filter_list, color: Color.fromARGB(255, 73, 228, 53)),
@@ -705,10 +820,14 @@ class _InventarioScreenState extends State<InventarioScreen> with TickerProvider
                               borderSide: BorderSide(color: Color.fromARGB(255, 73, 228, 53), width: 2),
                             ),
                           ),
-                          items: ['Todas', ..._categorias].map((categoria) {
+                          items: ['Todas', ..._categorias.map((c) => c['nombre'] as String)].map((categoria) {
                             return DropdownMenuItem(
                               value: categoria,
-                              child: Text(categoria),
+                              child: Text(
+                                categoria,
+                                overflow: TextOverflow.ellipsis,
+                                maxLines: 1,
+                              ),
                             );
                           }).toList(),
                           onChanged: (value) {
@@ -719,128 +838,164 @@ class _InventarioScreenState extends State<InventarioScreen> with TickerProvider
                         ),
                         SizedBox(height: 20),
                         
-                        // Lista de productos
-                        ListView.builder(
-                          shrinkWrap: true,
-                          physics: NeverScrollableScrollPhysics(),
-                          itemCount: _productosFiltrados.length,
-                          itemBuilder: (context, index) {
-                            final producto = _productosFiltrados[index];
-                            return Container(
-                              margin: EdgeInsets.only(bottom: 12),
-                              decoration: BoxDecoration(
-                                borderRadius: BorderRadius.circular(12),
-                                border: Border.all(
-                                  color: Color.fromARGB(255, 73, 228, 53).withOpacity(0.3),
+                        _isLoadingProductos
+                            ? Center(
+                                child: Padding(
+                                  padding: EdgeInsets.all(32),
+                                  child: CircularProgressIndicator(
+                                    color: Color.fromARGB(255, 73, 228, 53),
+                                  ),
                                 ),
-                                color: Colors.white,
-                              ),
-                              child: Padding(
-                                padding: EdgeInsets.all(16),
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    // Header row with image, title and price
-                                    Row(
-                                      crossAxisAlignment: CrossAxisAlignment.start,
-                                      children: [
-                                        Container(
-                                          width: 60,
-                                          height: 60,
-                                          decoration: BoxDecoration(
-                                            borderRadius: BorderRadius.circular(8),
-                                            border: Border.all(color: Color.fromARGB(255, 73, 228, 53).withOpacity(0.3)),
-                                          ),
-                                          child: ClipRRect(
-                                            borderRadius: BorderRadius.circular(8),
-                                            child: producto['imagen'].toString().startsWith('/placeholder')
-                                                ? Image.network(producto['imagen'], fit: BoxFit.cover, errorBuilder: (context, error, stackTrace) => Icon(Icons.local_car_wash, color: Color.fromARGB(255, 73, 228, 53)))
-                                                : Image.file(File(producto['imagen']), fit: BoxFit.cover, errorBuilder: (context, error, stackTrace) => Icon(Icons.local_car_wash, color: Color.fromARGB(255, 73, 228, 53))),
-                                          ),
+                              )
+                            : _productos.isEmpty
+                                ? Center(
+                                    child: Padding(
+                                      padding: EdgeInsets.all(32),
+                                      child: Text(
+                                        'No hay productos en el inventario',
+                                        style: TextStyle(
+                                          color: Colors.grey[600],
+                                          fontSize: 16,
                                         ),
-                                        SizedBox(width: 12),
-                                        Expanded(
+                                      ),
+                                    ),
+                                  )
+                                : ListView.builder(
+                                    shrinkWrap: true,
+                                    physics: NeverScrollableScrollPhysics(),
+                                    itemCount: _productosFiltrados.length,
+                                    itemBuilder: (context, index) {
+                                      final producto = _productosFiltrados[index];
+                                      return Container(
+                                        margin: EdgeInsets.only(bottom: 12),
+                                        decoration: BoxDecoration(
+                                          borderRadius: BorderRadius.circular(12),
+                                          border: Border.all(
+                                            color: Color.fromARGB(255, 73, 228, 53).withOpacity(0.3),
+                                          ),
+                                          color: Colors.white,
+                                        ),
+                                        child: Padding(
+                                          padding: EdgeInsets.all(16),
                                           child: Column(
                                             crossAxisAlignment: CrossAxisAlignment.start,
                                             children: [
-                                              Text(
-                                                producto['nombre'],
-                                                style: TextStyle(
-                                                  fontWeight: FontWeight.bold,
-                                                  fontSize: 16,
-                                                ),
+                                              // Header row with image, title and price
+                                              Row(
+                                                crossAxisAlignment: CrossAxisAlignment.start,
+                                                children: [
+                                                  Container(
+                                                    width: 60,
+                                                    height: 60,
+                                                    decoration: BoxDecoration(
+                                                      borderRadius: BorderRadius.circular(8),
+                                                      border: Border.all(color: Color.fromARGB(255, 73, 228, 53).withOpacity(0.3)),
+                                                    ),
+                                                    child: ClipRRect(
+                                                      borderRadius: BorderRadius.circular(8),
+                                                      child: producto['imagen'].toString().startsWith('http')
+                                                          ? Image.network(
+                                                              producto['imagen'],
+                                                              fit: BoxFit.cover,
+                                                              errorBuilder: (context, error, stackTrace) => Icon(Icons.local_car_wash, color: Color.fromARGB(255, 73, 228, 53)),
+                                                            )
+                                                          : Icon(Icons.local_car_wash, color: Color.fromARGB(255, 73, 228, 53)),
+                                                    ),
+                                                  ),
+                                                  SizedBox(width: 12),
+                                                  Expanded(
+                                                    child: Column(
+                                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                                      children: [
+                                                        Text(
+                                                          producto['nombre'],
+                                                          style: TextStyle(
+                                                            fontWeight: FontWeight.bold,
+                                                            fontSize: 16,
+                                                          ),
+                                                        ),
+                                                        SizedBox(height: 4),
+                                                        Text(
+                                                          producto['descripcion'],
+                                                          style: TextStyle(color: Colors.grey[600]),
+                                                        ),
+                                                      ],
+                                                    ),
+                                                  ),
+                                                  Container(
+                                                    padding: EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                                                    decoration: BoxDecoration(
+                                                      color: Color.fromARGB(255, 73, 228, 53),
+                                                      borderRadius: BorderRadius.circular(8),
+                                                    ),
+                                                    child: Text(
+                                                      '\$${producto['precio'].toStringAsFixed(2)}',
+                                                      style: TextStyle(
+                                                        color: Colors.white,
+                                                        fontWeight: FontWeight.bold,
+                                                      ),
+                                                    ),
+                                                  ),
+                                                ],
                                               ),
-                                              SizedBox(height: 4),
-                                              Text(
-                                                producto['descripcion'],
-                                                style: TextStyle(color: Colors.grey[600]),
+                                              SizedBox(height: 12),
+                                              // Bottom row with category, stock and action buttons
+                                              Row(
+                                                children: [
+                                                  Flexible(
+                                                    flex: 3,
+                                                    child: Container(
+                                                      padding: EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                                      decoration: BoxDecoration(
+                                                        color: Color.fromARGB(255, 73, 228, 53).withOpacity(0.1),
+                                                        borderRadius: BorderRadius.circular(8),
+                                                      ),
+                                                      child: Text(
+                                                        producto['categoria'],
+                                                        style: TextStyle(
+                                                          color: Color.fromARGB(255, 73, 228, 53),
+                                                          fontSize: 11,
+                                                          fontWeight: FontWeight.bold,
+                                                        ),
+                                                        overflow: TextOverflow.ellipsis,
+                                                        maxLines: 1,
+                                                      ),
+                                                    ),
+                                                  ),
+                                                  SizedBox(width: 8),
+                                                  Flexible(
+                                                    flex: 2,
+                                                    child: Text(
+                                                      'Stock: ${producto['stock']}',
+                                                      style: TextStyle(
+                                                        color: Colors.grey[700],
+                                                        fontSize: 11,
+                                                      ),
+                                                      overflow: TextOverflow.ellipsis,
+                                                    ),
+                                                  ),
+                                                  IconButton(
+                                                    onPressed: () => _editarProducto(index),
+                                                    icon: Icon(Icons.edit, color: Color.fromARGB(255, 73, 228, 53), size: 20),
+                                                    tooltip: 'Editar',
+                                                    padding: EdgeInsets.all(8),
+                                                    constraints: BoxConstraints(),
+                                                  ),
+                                                  IconButton(
+                                                    onPressed: () => _eliminarProducto(index),
+                                                    icon: Icon(Icons.delete, color: Colors.red, size: 20),
+                                                    tooltip: 'Eliminar',
+                                                    padding: EdgeInsets.all(8),
+                                                    constraints: BoxConstraints(),
+                                                  ),
+                                                ],
                                               ),
                                             ],
                                           ),
                                         ),
-                                        Container(
-                                          padding: EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                                          decoration: BoxDecoration(
-                                            color: Color.fromARGB(255, 73, 228, 53),
-                                            borderRadius: BorderRadius.circular(8),
-                                          ),
-                                          child: Text(
-                                            '\$${producto['precio'].toStringAsFixed(2)}',
-                                            style: TextStyle(
-                                              color: Colors.white,
-                                              fontWeight: FontWeight.bold,
-                                            ),
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                    SizedBox(height: 12),
-                                    // Bottom row with category, stock and action buttons
-                                    Row(
-                                      children: [
-                                        Container(
-                                          padding: EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                                          decoration: BoxDecoration(
-                                            color: Color.fromARGB(255, 73, 228, 53).withOpacity(0.1),
-                                            borderRadius: BorderRadius.circular(8),
-                                          ),
-                                          child: Text(
-                                            producto['categoria'],
-                                            style: TextStyle(
-                                              color: Color.fromARGB(255, 73, 228, 53),
-                                              fontSize: 12,
-                                              fontWeight: FontWeight.bold,
-                                            ),
-                                          ),
-                                        ),
-                                        SizedBox(width: 12),
-                                        Expanded(
-                                          child: Text(
-                                            'Stock: ${producto['stock']} ${producto['unidad']}',
-                                            style: TextStyle(
-                                              color: Colors.grey[700],
-                                              fontSize: 12,
-                                            ),
-                                          ),
-                                        ),
-                                        IconButton(
-                                          onPressed: () => _editarProducto(index),
-                                          icon: Icon(Icons.edit, color: Color.fromARGB(255, 73, 228, 53)),
-                                          tooltip: 'Editar',
-                                        ),
-                                        IconButton(
-                                          onPressed: () => _eliminarProducto(index),
-                                          icon: Icon(Icons.delete, color: Colors.red),
-                                          tooltip: 'Eliminar',
-                                        ),
-                                      ],
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            );
-                          },
-                        ),
+                                      );
+                                    },
+                                  ),
                       ],
                     ),
                   ),

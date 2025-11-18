@@ -155,7 +155,10 @@ class _DashboardScreenState extends State<DashboardScreen>
             _buildDrawerItem(
               icon: Icons.dashboard_outlined,
               title: 'Dashboard',
-              onTap: () {},
+              onTap: () {
+                Navigator.pop(context); // Close drawer
+                Navigator.pushNamed(context, '/home');
+              },
             ),
             _buildDrawerItem(
               icon: Icons.inventory_2_outlined,
@@ -174,21 +177,13 @@ class _DashboardScreenState extends State<DashboardScreen>
               },
             ),
             _buildDrawerItem(
-              icon: Icons.analytics_outlined,
-              title: 'Reportes',
-              onTap: () {},
-            ),
-
-            const Divider(color: Colors.white30),
-            _buildDrawerItem(
-              icon: Icons.settings_outlined,
-              title: 'Configuración',
-              onTap: () {},
-            ),
-            _buildDrawerItem(
               icon: Icons.logout_outlined,
               title: 'Cerrar Sesión',
-              onTap: () {},
+              onTap: () {
+                Navigator.pop(context); // Close drawer
+                Navigator.pushNamedAndRemoveUntil(
+                    context, '/login', (route) => false);
+              },
             ),
           ],
         ),
@@ -218,15 +213,16 @@ class _DashboardScreenState extends State<DashboardScreen>
 
   Widget _buildDashboardContent() {
     return SingleChildScrollView(
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 30),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           _buildWelcomeSection(),
-          const SizedBox(height: 30),
+          const SizedBox(height: 25),
           _buildStatsCards(),
-          const SizedBox(height: 30),
+          const SizedBox(height: 25),
           _buildQuickActions(),
+          const SizedBox(height: 20),
         ],
       ),
     );
@@ -235,22 +231,22 @@ class _DashboardScreenState extends State<DashboardScreen>
   Widget _buildWelcomeSection() {
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(25),
+      padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
           colors: [
             primaryGreen,
-            primaryGreen.withOpacity(0.8),
+            primaryGreen.withOpacity(0.85),
           ],
         ),
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(18),
         boxShadow: [
           BoxShadow(
-            color: primaryGreen.withOpacity(0.3),
-            blurRadius: 20,
-            offset: const Offset(0, 10),
+            color: primaryGreen.withOpacity(0.25),
+            blurRadius: 15,
+            offset: const Offset(0, 8),
           ),
         ],
       ),
@@ -260,18 +256,18 @@ class _DashboardScreenState extends State<DashboardScreen>
           Row(
             children: [
               Container(
-                padding: const EdgeInsets.all(12),
+                padding: const EdgeInsets.all(10),
                 decoration: BoxDecoration(
-                  color: Colors.white.withOpacity(0.2),
-                  borderRadius: BorderRadius.circular(15),
+                  color: Colors.white.withOpacity(0.25),
+                  borderRadius: BorderRadius.circular(12),
                 ),
                 child: const Icon(
                   Icons.waving_hand,
                   color: Colors.white,
-                  size: 30,
+                  size: 28,
                 ),
               ),
-              const SizedBox(width: 15),
+              const SizedBox(width: 12),
               const Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -280,7 +276,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                       '¡Bienvenido de vuelta!',
                       style: TextStyle(
                         color: Colors.white,
-                        fontSize: 24,
+                        fontSize: 22,
                         fontWeight: FontWeight.bold,
                       ),
                     ),
@@ -288,7 +284,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                       'Administrador',
                       style: TextStyle(
                         color: Colors.white70,
-                        fontSize: 16,
+                        fontSize: 15,
                       ),
                     ),
                   ],
@@ -296,13 +292,13 @@ class _DashboardScreenState extends State<DashboardScreen>
               ),
             ],
           ),
-          const SizedBox(height: 15),
+          const SizedBox(height: 12),
           const Text(
             'Gestiona tu plataforma de artículos de limpieza de manera eficiente y profesional.',
             style: TextStyle(
               color: Colors.white,
-              fontSize: 16,
-              height: 1.4,
+              fontSize: 15,
+              height: 1.3,
             ),
           ),
         ],
@@ -315,9 +311,9 @@ class _DashboardScreenState extends State<DashboardScreen>
       shrinkWrap: true,
       physics: const NeverScrollableScrollPhysics(),
       crossAxisCount: 2,
-      crossAxisSpacing: 15,
-      mainAxisSpacing: 15,
-      childAspectRatio: 1.5,
+      crossAxisSpacing: 12,
+      mainAxisSpacing: 12,
+      childAspectRatio: 1.4,
       children: [
         _buildStatCard(
           icon: Icons.inventory_2,
@@ -354,44 +350,50 @@ class _DashboardScreenState extends State<DashboardScreen>
     required Color color,
   }) {
     return Container(
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(15),
+        borderRadius: BorderRadius.circular(14),
         boxShadow: [
           BoxShadow(
-            color: Colors.grey.withOpacity(0.1),
-            blurRadius: 10,
-            offset: const Offset(0, 5),
+            color: color.withOpacity(0.08),
+            blurRadius: 12,
+            offset: const Offset(0, 4),
           ),
         ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           Container(
-            padding: const EdgeInsets.all(8),
+            padding: const EdgeInsets.all(7),
             decoration: BoxDecoration(
-              color: color.withOpacity(0.1),
-              borderRadius: BorderRadius.circular(10),
+              color: color.withOpacity(0.12),
+              borderRadius: BorderRadius.circular(9),
             ),
-            child: Icon(icon, color: color, size: 24),
+            child: Icon(icon, color: color, size: 22),
           ),
-          const Spacer(),
-          Text(
-            value,
-            style: const TextStyle(
-              fontSize: 24,
-              fontWeight: FontWeight.bold,
-              color: Colors.black87,
-            ),
-          ),
-          Text(
-            title,
-            style: TextStyle(
-              fontSize: 14,
-              color: Colors.grey[600],
-            ),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                value,
+                style: const TextStyle(
+                  fontSize: 22,
+                  fontWeight: FontWeight.bold,
+                  color: Colors.black87,
+                ),
+              ),
+              Text(
+                title,
+                style: TextStyle(
+                  fontSize: 13,
+                  color: Colors.grey[600],
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+            ],
           ),
         ],
       ),
@@ -405,32 +407,18 @@ class _DashboardScreenState extends State<DashboardScreen>
         const Text(
           'Acciones Rápidas',
           style: TextStyle(
-            fontSize: 20,
+            fontSize: 18,
             fontWeight: FontWeight.bold,
             color: Colors.black87,
           ),
         ),
-        const SizedBox(height: 15),
-        Row(
-          children: [
-            Expanded(
-              child: _buildActionButton(
-                icon: Icons.add_box,
-                title: 'Agregar Producto',
-                onTap: () {
-                  Navigator.pushNamed(context, '/inventario');
-                },
-              ),
-            ),
-            const SizedBox(width: 15),
-            Expanded(
-              child: _buildActionButton(
-                icon: Icons.person_add,
-                title: 'Nuevo Usuario',
-                onTap: () {},
-              ),
-            ),
-          ],
+        const SizedBox(height: 12),
+        _buildActionButton(
+          icon: Icons.add_box,
+          title: 'Agregar\nProducto',
+          onTap: () {
+            Navigator.pushNamed(context, '/inventario');
+          },
         ),
       ],
     );
@@ -444,28 +432,31 @@ class _DashboardScreenState extends State<DashboardScreen>
     return GestureDetector(
       onTap: onTap,
       child: Container(
-        padding: const EdgeInsets.all(20),
+        padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 12),
         decoration: BoxDecoration(
           color: Colors.white,
-          borderRadius: BorderRadius.circular(15),
-          border: Border.all(color: primaryGreen.withOpacity(0.3)),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: primaryGreen.withOpacity(0.25)),
           boxShadow: [
             BoxShadow(
-              color: Colors.grey.withOpacity(0.1),
-              blurRadius: 10,
-              offset: const Offset(0, 5),
+              color: Colors.grey.withOpacity(0.08),
+              blurRadius: 12,
+              offset: const Offset(0, 4),
             ),
           ],
         ),
         child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(icon, color: primaryGreen, size: 30),
-            const SizedBox(height: 10),
+            Icon(icon, color: primaryGreen, size: 28),
+            const SizedBox(height: 8),
             Text(
               title,
               textAlign: TextAlign.center,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
               style: TextStyle(
-                fontSize: 14,
+                fontSize: 13,
                 fontWeight: FontWeight.w600,
                 color: Colors.grey[700],
               ),
