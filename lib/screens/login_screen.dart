@@ -83,8 +83,8 @@ class _LoginScreenState extends State<LoginScreen>
         final sessionId = result['sessionId'];
         final usuario = result['usuario'];
 
-        print('SESION = $sessionId');
-        print('Usuario: $usuario');
+        print('[v0] Sesión = $sessionId');
+        print('[v0] Usuario: $usuario');
 
         Navigator.pushReplacement(
           context,
@@ -94,14 +94,11 @@ class _LoginScreenState extends State<LoginScreen>
     } catch (e) {
       if (mounted) {
         setState(() => _isLoading = false);
-        _showErrorDialog(e.toString());
+        _showErrorDialog(e.toString().replaceAll('Exception: ', ''));
       }
     }
   }
 
-  // ======================================================================
-  //                  LOGIN CON GOOGLE (FIRE 🔥)
-  // ======================================================================
   Future<void> _handleGoogleLogin() async {
     setState(() => _isGoogleLoading = true);
 
@@ -110,7 +107,7 @@ class _LoginScreenState extends State<LoginScreen>
 
       if (googleUser == null) {
         setState(() => _isGoogleLoading = false);
-        return; // Usuario canceló
+        return;
       }
 
       final GoogleSignInAuthentication googleAuth =
@@ -120,19 +117,19 @@ class _LoginScreenState extends State<LoginScreen>
 
       if (idToken == null) {
         _showErrorDialog("Error obteniendo el token de Google");
+        setState(() => _isGoogleLoading = false);
         return;
       }
 
-      print("🔥 TOKEN GOOGLE ENVIADO → $idToken");
+      print("[v0] 🔥 Google idToken obtenido, enviando al backend...");
 
-      // Llamada al backend
       final result = await _apiService.loginWithGoogle(idToken);
 
       if (!mounted) return;
 
       setState(() => _isGoogleLoading = false);
 
-      print("Resultado backend: $result");
+      print("[v0] Login Google exitoso: ${result['usuario']['correo']}");
 
       Navigator.pushReplacement(
         context,
@@ -140,9 +137,10 @@ class _LoginScreenState extends State<LoginScreen>
       );
     } catch (e) {
       setState(() => _isGoogleLoading = false);
-      _showErrorDialog("Error en Google Sign-In: $e");
+      _showErrorDialog("Error: ${e.toString().replaceAll('Exception: ', '')}");
     }
   }
+
 
   // ======================================================================
   //                            DIALOG ERROR

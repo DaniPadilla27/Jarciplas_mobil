@@ -182,45 +182,49 @@ class ApiService {
 
   // Login
 Future<Map<String, dynamic>> login(String correo, String contrasena) async {
-  final url = Uri.parse('${baseUrl}login');
+    final url = Uri.parse('${baseUrl}usuarios/iniciar_sesion');
 
-  final response = await http.post(
-    url,
-    headers: {
-      'Content-Type': 'application/json',
-    },
-    body: jsonEncode({
-      'Correo': correo,
-      'Contraseña': contrasena,
-    }),
-  );
+    final response = await http.post(
+      url,
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: jsonEncode({
+        'Correo': correo,
+        'Contraseña': contrasena,
+      }),
+    );
 
-  if (response.statusCode == 200) {
-    final data = jsonDecode(response.body);
-
-    // Puedes guardar la sesión si quieres
-    return data;
-  } else {
-    throw Exception('Error: ${response.body}');
+    if (response.statusCode == 200) {
+      final data = jsonDecode(response.body);
+      print('[v0] Login exitoso: ${data['usuario']['correo']}');
+      return data;
+    } else {
+      final error = jsonDecode(response.body);
+      throw Exception('Error: ${error['message'] ?? 'Error desconocido'}');
+    }
   }
-}
 
-Future<Map<String, dynamic>> loginWithGoogle(String idToken) async {
-  final url = Uri.parse('${baseUrl}loginGoogle');
+  Future<Map<String, dynamic>> loginWithGoogle(String idToken) async {
+    final url = Uri.parse('${baseUrl}loginGoogle');
 
-  final response = await http.post(
-    url,
-    headers: {'Content-Type': 'application/json'},
-    body: jsonEncode({'idToken': idToken}),
-  );
+    print('[v0] Enviando idToken a backend...');
 
-  if (response.statusCode == 200) {
-    return jsonDecode(response.body);
-  } else {
-    throw Exception('Error Google Login: ${response.body}');
+    final response = await http.post(
+      url,
+      headers: {'Content-Type': 'application/json'},
+      body: jsonEncode({'idToken': idToken}),
+    );
+
+    if (response.statusCode == 200) {
+      final data = jsonDecode(response.body);
+      print('[v0] Google login exitoso: ${data['usuario']['correo']}');
+      return data;
+    } else {
+      final error = jsonDecode(response.body);
+      throw Exception('Error: ${error['message'] ?? 'Error desconocido'}');
+    }
   }
-}
-
 
 
   // Método privado para procesar la respuesta HTTP
