@@ -181,14 +181,47 @@ class ApiService {
   }
 
   // Login
-  Future<Map<String, dynamic>> login(String correo, String contrasena) async {
-    final response = await http.post(
-      Uri.parse('${baseUrl}usuarios/iniciar_sesion'),
-      headers: {'Content-Type': 'application/json'},
-      body: jsonEncode({'Correo': correo, 'Contraseña': contrasena}),
-    );
-    return _processResponse(response);
+Future<Map<String, dynamic>> login(String correo, String contrasena) async {
+  final url = Uri.parse('${baseUrl}login');
+
+  final response = await http.post(
+    url,
+    headers: {
+      'Content-Type': 'application/json',
+    },
+    body: jsonEncode({
+      'Correo': correo,
+      'Contraseña': contrasena,
+    }),
+  );
+
+  if (response.statusCode == 200) {
+    final data = jsonDecode(response.body);
+
+    // Puedes guardar la sesión si quieres
+    return data;
+  } else {
+    throw Exception('Error: ${response.body}');
   }
+}
+
+Future<Map<String, dynamic>> loginWithGoogle(String idToken) async {
+  final url = Uri.parse('${baseUrl}loginGoogle');
+
+  final response = await http.post(
+    url,
+    headers: {'Content-Type': 'application/json'},
+    body: jsonEncode({'idToken': idToken}),
+  );
+
+  if (response.statusCode == 200) {
+    return jsonDecode(response.body);
+  } else {
+    throw Exception('Error Google Login: ${response.body}');
+  }
+}
+
+
 
   // Método privado para procesar la respuesta HTTP
   dynamic _processResponse(http.Response response) {
@@ -200,4 +233,6 @@ class ApiService {
       throw Exception('Error en la API: $statusCode - $body');
     }
   }
+
+  
 }
